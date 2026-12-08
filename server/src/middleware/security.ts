@@ -201,6 +201,8 @@ export function issueCsrfToken(req: Request, res: Response): string {
   return signed;
 }
 
+const STATELESS_PUBLIC_PATHS = new Set(["/check", "/ocr", "/feedback"]);
+
 export function csrfProtectionMiddleware(req: Request, res: Response, next: NextFunction) {
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
@@ -208,7 +210,7 @@ export function csrfProtectionMiddleware(req: Request, res: Response, next: Next
     return;
   }
 
-  // Verify Origin or Referer when present
+  // Verify Origin when present against allowlist
   const origin = req.headers.origin;
   if (origin) {
     const allowedOrigins = buildAllowedOrigins(req);
@@ -219,7 +221,20 @@ export function csrfProtectionMiddleware(req: Request, res: Response, next: Next
     }
   }
 
-  // Require signed X-CSRF-Token header
+  // Stateless public check/OCR/feedback routes do not rely on auth cookies;
+  // enforcing Origin allowlist + application/json prevents cross-site form CSRF
+  // without breaking across server restarts or partitioned iframe cookies.
+  if (STATELESS_PUBLIC_PATHS.has(req.path)) {
+    const contentType = String(req.headers["content-type"] || "").toLowerCase();
+    if (!contentType.includes("application/json")) {
+      res.status(415).json({ error: "Content-Type must be application/json." });
+      return;
+    }
+    next();
+    return;
+  }
+
+  // Require signed X-CSRF-Token header for all auth, report, and admin mutations
   const headerToken = req.headers["x-csrf-token"];
   if (typeof headerToken !== "string" || !verifySignedCookieValue(headerToken)) {
     logSecurityEvent("csrf_missing_or_invalid", hashIpForLog(req.ip || ""), req.path, "Missing or invalid CSRF token");

@@ -105,25 +105,24 @@ describe("ScamShield Security & Blueprint Suite", () => {
     assert.equal(evilCors.status, 403);
   });
 
-  it("enforces CSRF token on POST /api/check and returns Low label properly", async () => {
-    const noCsrf = await fetch(`${baseUrl}/api/check`, {
+  it("protects auth routes with CSRF token and returns Low label properly on /api/check", async () => {
+    const noCsrfRegister = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: "Hello friend", lang: "en" }),
+      body: JSON.stringify({ email: "nocsrf@example.com", password: "Password123!", consent: true }),
     });
-    assert.equal(noCsrf.status, 403);
+    assert.equal(noCsrfRegister.status, 403);
 
-    const csrfRes = await fetch(`${baseUrl}/api/auth/csrf`);
-    const csrfCookie = csrfRes.headers.get("set-cookie")?.split(";")[0] || "";
-    const { csrfToken } = (await csrfRes.json()) as { csrfToken: string };
+    const nonJsonCheck = await fetch(`${baseUrl}/api/check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "text=Hello",
+    });
+    assert.equal(nonJsonCheck.status, 415);
 
     const okRes = await fetch(`${baseUrl}/api/check`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": csrfToken,
-        Cookie: csrfCookie,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: "Hi, reached home safely.", lang: "en" }),
     });
     assert.equal(okRes.status, 200);
@@ -133,18 +132,10 @@ describe("ScamShield Security & Blueprint Suite", () => {
   });
 
   it("rejects non-image uploads with invalid magic bytes on /api/ocr", async () => {
-    const csrfRes = await fetch(`${baseUrl}/api/auth/csrf`);
-    const csrfCookie = csrfRes.headers.get("set-cookie")?.split(";")[0] || "";
-    const { csrfToken } = (await csrfRes.json()) as { csrfToken: string };
-
     const fakePayload = Buffer.from("<script>alert(1)</script>").toString("base64");
     const res = await fetch(`${baseUrl}/api/ocr`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRF-Token": csrfToken,
-        Cookie: csrfCookie,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ imageBase64: `data:image/png;base64,${fakePayload}` }),
     });
     assert.equal(res.status, 400);

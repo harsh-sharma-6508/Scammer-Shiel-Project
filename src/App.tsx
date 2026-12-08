@@ -8,6 +8,7 @@ import { TrendsModal } from "./components/TrendsModal";
 import { UrgentGuideModal } from "./components/UrgentGuideModal";
 import { apiRequest, getCsrfToken } from "./lib/apiClient";
 import { I18N, SAMPLE_MESSAGES } from "./lib/i18n";
+import { runLocalFallbackCheck } from "./lib/localFallbackCheck";
 import { maskSensitiveData } from "./lib/maskPii";
 import type { AuthUser, CheckResult, LangCode, MaskingResult } from "./types/scam";
 
@@ -98,6 +99,16 @@ export default function App() {
         },
       });
 
+      if (res.backendUnavailable) {
+        const localResult = runLocalFallbackCheck(masked.maskedText, targetLang);
+        setLastMasking(masked);
+        setResult(localResult);
+        window.requestAnimationFrame(() => {
+          resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+        return;
+      }
+
       if (!res.ok) {
         setFeedback({
           text: res.data.error || "Could not complete the check right now. Please try again.",
@@ -114,11 +125,9 @@ export default function App() {
         resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       });
     } catch {
-      setFeedback({
-        text: "Network error while checking message. Please try again.",
-        tone: "error",
-      });
-      setResult(null);
+      const localResult = runLocalFallbackCheck(masked.maskedText, targetLang);
+      setLastMasking(masked);
+      setResult(localResult);
     } finally {
       setIsChecking(false);
     }

@@ -57,11 +57,13 @@ function createSessionForUser(userId: number): string {
 }
 
 authRouter.get("/csrf", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   const csrfToken = issueCsrfToken(req, res);
   res.json({ csrfToken });
 });
 
 authRouter.get("/me", attachSessionMiddleware, (req: AuthedRequest, res) => {
+  res.setHeader("Cache-Control", "no-store");
   const modCount = db
     .prepare("SELECT COUNT(*) as cnt FROM users WHERE role = 'moderator'")
     .get() as { cnt: number };
