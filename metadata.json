@@ -1,0 +1,6 @@
+{
+  "name": "ScamShield",
+  "description": "Check before you click, pay, or reply. Paste a suspicious SMS, WhatsApp message, link, or UPI ID.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
